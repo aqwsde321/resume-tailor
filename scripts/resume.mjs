@@ -7,7 +7,7 @@ import { z } from "zod";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const load = createJiti(import.meta.url, { alias: { "@": path.join(root, "src") } });
-const { ResumeSchema, CompanySchema } = await load.import("@/shared/lib/schemas");
+const { ResumeSchema, CompanySchema, IntroSchema } = await load.import("@/shared/lib/schemas");
 const documentSchema = z.object({ resume: ResumeSchema, company: CompanySchema.optional() }).strict();
 
 async function publish(filename, data) {
@@ -35,13 +35,19 @@ async function main([command, input, output, ...extra]) {
     console.log(JSON.stringify(await fetchCompanyPage(input), null, 2));
     return;
   }
-  if (command === "save" && input && output && !extra.length) {
+  if (["save", "pdf"].includes(command) && input && output && !extra.length) {
     const document = documentSchema.parse(JSON.parse(await readFile(input, "utf8")));
-    await publish(output, JSON.stringify(document, null, 2) + "\n");
+    if (command === "pdf") {
+      const { buildResumePdf } = await load.import("@/server/pdf/build");
+      const pdf = await buildResumePdf(document.resume, IntroSchema.parse({}), document.company ?? CompanySchema.parse({}));
+      await publish(output, pdf);
+    } else {
+      await publish(output, JSON.stringify(document, null, 2) + "\n");
+    }
     console.log(path.resolve(output));
     return;
   }
-  throw new Error("사용법: npm run resume -- extract <이력서 파일> | job <공고 URL> | save <초안.json> <새 버전.json>");
+  throw new Error("사용법: npm run resume -- extract <이력서 파일> | job <공고 URL> | save <초안.json> <새 버전.json> | pdf <승인본.json> <새 파일.pdf>");
 }
 
 main(process.argv.slice(2)).catch((error) => {

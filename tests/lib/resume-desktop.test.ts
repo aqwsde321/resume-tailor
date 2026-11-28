@@ -33,3 +33,18 @@ it("imports source text and saves distinct approved versions without replacing a
     await rm(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+it.each([false, true])("renders the approved summary on page one (company version %s)", async (tailored) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-pdf-"));
+  try {
+    const input = path.join(dir, "approved.json");
+    const pdf = path.join(dir, "resume.pdf");
+    const resume = createPdfResumeFixture({ summary: "Approved first page summary" });
+    await writeFile(input, JSON.stringify({ resume, ...(tailored && { company: { companyName: "AINJOB" } }) }));
+    await cli("pdf", input, pdf);
+    const { stdout } = await run("pdftotext", ["-f", "1", "-l", "1", pdf, "-"]);
+    expect(stdout).toContain(resume.summary);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);
