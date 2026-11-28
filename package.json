@@ -13,7 +13,8 @@
     "test:prompts": "vitest run --config vitest.eval.config.ts",
     "test:pdf-visual": "vitest run tests/lib/pdf-visual.test.ts",
     "test:e2e": "playwright test",
-    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs"
+    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
+    "resume": "node scripts/resume.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.16",
@@ -21,6 +22,7 @@
     "@openai/codex-sdk": "latest",
     "@stylexjs/stylex": "^0.19.2",
     "cheerio": "^1.2.0",
+    "jiti": "2.7.0",
     "mdast-util-from-markdown": "2.1.0",
     "next": "latest",
     "playwright": "^1.58.2",

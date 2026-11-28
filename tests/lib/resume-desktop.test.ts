@@ -1,0 +1,35 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { expect, it } from "vitest";
+import { createPdfResumeFixture } from "../fixtures/pdf-fixture";
+
+const run = promisify(execFile);
+const cli = (...args: string[]) => run(process.execPath, ["scripts/resume.mjs", ...args]);
+
+it("imports source text and saves distinct approved versions without replacing a previous version", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-edit-"));
+  try {
+    const source = path.join(dir, "original.md");
+    await writeFile(source, "신고 접수 API 개발");
+    expect((await cli("extract", source)).stdout.trim()).toBe("신고 접수 API 개발");
+    const input = path.join(dir, "draft.json");
+    const base = path.join(dir, "base.json");
+    const resume = createPdfResumeFixture();
+    await writeFile(input, JSON.stringify({ resume }));
+    await cli("save", input, base);
+    const saved = await readFile(base, "utf8");
+    await writeFile(input, JSON.stringify({ resume: { ...resume, summary: "Confirmed achievement" }, company: { companyName: "AINJOB" } }));
+    await expect(cli("save", input, base)).rejects.toThrow();
+    expect(await readFile(base, "utf8")).toBe(saved);
+    const company = path.join(dir, "company.json");
+    await cli("save", input, company);
+    expect(JSON.parse(await readFile(company, "utf8")).resume.summary).toBe("Confirmed achievement");
+    await writeFile(input, JSON.stringify({ resume: { unknownField: "invalid" } }));
+    await expect(cli("save", input, path.join(dir, "invalid.json"))).rejects.toThrow();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);
