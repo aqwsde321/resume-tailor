@@ -2,6 +2,24 @@
 
 로컬에서 이력서와 채용공고 텍스트를 Codex SDK 또는 Claude Code CLI와 로컬 `SKILL.md` 파이프라인으로 구조화하고, 원본 근거를 확인할 수 있는 회사 맞춤 이력서와 자기소개를 PDF로 만드는 Next.js 앱입니다.
 
+## 데스크톱 대화에서 사용하기
+
+Codex에서는 이 저장소를 열고 `$resume-editor 아인잡 공고 기준으로 내 이력서를 다듬어줘`로 시작합니다. Claude Desktop에서는 로컬 MCP 서버를 등록한 뒤 같은 요청을 자연어로 입력합니다. 새 이력서는 채팅에 첨부하거나 본문을 붙여 넣습니다. 공고 URL과 본문, 기존 웹 앱에 저장한 공고를 사용할 수 있습니다.
+
+Claude Desktop의 개발자 설정에서 기존 `mcpServers`에 아래 항목을 추가하고 앱을 완전히 종료한 뒤 다시 엽니다. Node 및 프로젝트 경로는 실제 절대 경로로 바꾸세요. 프로젝트에서 `npm ci`를 실행하고 PDF 출력용 Typst와 첫 페이지 미리보기용 Poppler가 PATH에 있어야 합니다.
+
+```json
+{
+  "resume-tailor": {
+    "command": "/opt/homebrew/bin/node",
+    "args": ["/absolute/path/to/resume-tailor/scripts/resume-mcp.mjs"],
+    "env": { "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" }
+  }
+}
+```
+
+확인한 문구를 저장하면 두 앱에서 같은 `private-data/resumes/` 버전을 다시 읽을 수 있습니다. Claude에서 PDF를 요청하면 저장 경로와 첫 페이지 이미지가 대화에 표시됩니다.
+
 ## 사용 흐름
 
 - **내 이력서** (`/workspace/resume`): PDF·스캔 PDF·이미지·URL·텍스트·Markdown 등록 → 추출 자료 직접 확인 → Markdown 이력서 편집·드래그 댓글·선택형 경험 보완 → 공통 이력서 저장

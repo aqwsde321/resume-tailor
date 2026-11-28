@@ -19,6 +19,7 @@
   "dependencies": {
     "@astryxdesign/core": "0.7.16",
     "@astryxdesign/theme-neutral": "0.7.16",
+    "@modelcontextprotocol/sdk": "^1.32.1",
     "@openai/codex-sdk": "latest",
     "@stylexjs/stylex": "^0.19.2",
     "cheerio": "^1.2.0",
