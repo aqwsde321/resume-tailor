@@ -45,6 +45,13 @@ it("keeps confirmed evidence with each version and carries it into derived versi
       env: { RESUME_DATA_DIR: directory, PATH: process.env.PATH ?? "" },
     }));
     const call = (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
+    const project = { name: "Intake", description: "Intake API" };
+    const projectEvidence = { target: "projects[0].description", after: "Intake API", source: "Original intake" };
+    expect((await call("save_resume", { version: "project-base", resume: { projects: [project, { name: "Other" }] }, evidence: [projectEvidence] })).isError).toBeFalsy();
+    expect((await call("save_resume", { version: "project-sorted", source: "project-base", resume: { projects: [{ name: "Other" }, project] } })).isError).toBeFalsy();
+    const sorted = JSON.parse(await readFile(path.join(directory, "resumes/project-sorted.json"), "utf8"));
+    expect(sorted.evidence[0].target).toBe("projects[1].description");
+    expect(sorted.evidence[0].project.name).toBe("Intake");
     const answered = { target: "summary", before: "신고 상태 관리 API 개발", after: "신고 접수·검토·처리 상태 전이 설계", source: "신고 상태 관리 API 개발", question: "신고 접수 뒤 어떤 상태를 거쳤나요?", answer: "접수, 검토, 반려 또는 처리" };
     expect((await call("save_resume", { version: "base", resume: { summary: answered.after }, evidence: [answered] })).isError).toBeFalsy();
     expect((await call("save_resume", { version: "unsupported", resume: { summary: "근거 없는 문장" }, evidence: [{ target: "summary", after: "근거 없는 문장" }] })).isError).toBe(true);

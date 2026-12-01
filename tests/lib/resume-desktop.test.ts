@@ -131,3 +131,45 @@ it("keeps an existing preview image and says why no new preview was written", as
     await rm(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+it("keeps legacy project evidence attached after reordering, removal and restoration", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-evidence-order-"));
+  try {
+    const resume = ResumeSchema.parse(createPdfResumeFixture());
+    const project = resume.projects[0];
+    const other = { ...project, name: "Other project" };
+    const base = path.join(dir, "base.json");
+    const patch = path.join(dir, "patch.json");
+    const reordered = path.join(dir, "reordered.json");
+    await writeFile(base, JSON.stringify({
+      resume: { ...resume, projects: [project, other] },
+      evidence: [{ target: "projects[0].description", after: project.description || "Confirmed description", source: "Original project" }],
+    }));
+    await writeFile(patch, JSON.stringify({ resume: { projects: [other, project] } }));
+    await cli("save", "--from", base, patch, reordered);
+    const saved = JSON.parse(await readFile(reordered, "utf8"));
+    expect(saved.evidence[0].target).toBe("projects[1].description");
+    expect(saved.evidence[0].project).toEqual({ name: project.name, company: project.company ?? "", period: project.period ?? "" });
+    await writeFile(patch, JSON.stringify({ resume: { projects: [other] } }));
+    const removed = path.join(dir, "removed.json");
+    await cli("save", "--from", reordered, patch, removed);
+    const detached = JSON.parse(await readFile(removed, "utf8"));
+    expect(detached.evidence[0].targetStatus).toBe("detached");
+    await writeFile(patch, JSON.stringify({ resume: { projects: [project, other] } }));
+    const restored = path.join(dir, "restored.json");
+    await cli("save", "--from", removed, patch, restored);
+    const final = JSON.parse(await readFile(restored, "utf8"));
+    expect(final.evidence[0].target).toBe("projects[0].description");
+    expect(final.evidence[0].targetStatus).toBeUndefined();
+    await writeFile(patch, JSON.stringify({ resume: { "projects[0]": { name: "Renamed project" } } }));
+    const renamed = path.join(dir, "renamed.json");
+    await cli("save", "--from", restored, patch, renamed);
+    expect(JSON.parse(await readFile(renamed, "utf8")).evidence[0].project.name).toBe("Renamed project");
+    await writeFile(patch, JSON.stringify({ resume: { projects: [project, project] } }));
+    const ambiguous = path.join(dir, "ambiguous.json");
+    await cli("save", "--from", restored, patch, ambiguous);
+    expect(JSON.parse(await readFile(ambiguous, "utf8")).evidence[0].targetStatus).toBe("detached");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);

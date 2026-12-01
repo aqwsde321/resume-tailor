@@ -11,7 +11,7 @@ const versions = path.join(data, "resumes");
 const version = z.string().min(1).max(120).regex(/^[\p{L}\p{N}_-]+$/u).refine(name => name !== "master");
 const sourceId = z.union([z.literal("master"), version]);
 const text = value => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
-const instructions = "기본 이력서를 다듬거나 공고 URL·본문의 필수·우대 요건을 분석한다. read_resume의 evidence에 있는 질문·답변을 먼저 재사용하고 원본 프로젝트에서 빠진 사실만 한 번에 하나씩 묻고 답을 기다린다. 기존 문장·수정안·공고 및 경험 근거를 나란히 보여준다. 사용자가 확인한 문구만 근거와 함께 새 버전에 저장한다. PDF 요청 시 list_pdf_options에서 양식과 색상을 안내하고 선택한 디자인으로 render_pdf를 호출한다.";
+const instructions = "기본 이력서를 다듬거나 공고 URL·본문의 필수·우대 요건을 분석한다. evidence의 project는 이름·회사·기간 식별 정보다. targetStatus가 detached면 삭제되었거나 동명 항목이 있어 위치를 확정할 수 없는 근거이므로 현재 target 위치에 적용하지 않는다. read_resume의 evidence에 있는 질문·답변을 먼저 재사용하고 원본 프로젝트에서 빠진 사실만 한 번에 하나씩 묻고 답을 기다린다. 기존 문장·수정안·공고 및 경험 근거를 나란히 보여준다. 사용자가 확인한 문구만 근거와 함께 새 버전에 저장한다. PDF 요청 시 list_pdf_options에서 양식과 색상을 안내하고 선택한 디자인으로 render_pdf를 호출한다.";
 const server = new McpServer({ name: "resume-tailor", version: "1.0.0" }, { instructions });
 const { createWorkspaceStore } = await load.import("@/server/workspace-store");
 const workspace = createWorkspaceStore(path.join(data, "workspace"));

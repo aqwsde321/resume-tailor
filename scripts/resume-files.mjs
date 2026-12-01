@@ -14,6 +14,8 @@ const { ResumeSchema, CompanySchema, IntroSchema } = await load.import("@/shared
 const text = z.string().trim().min(1);
 export const evidenceSchema = z.object({
   target: text,
+  project: z.object({ name: z.string(), company: z.string(), period: z.string() }).strict().optional(),
+  targetStatus: z.literal("detached").optional(),
   before: z.string().optional(),
   after: text,
   source: text.optional(),
@@ -53,10 +55,36 @@ function mergeResume(previous = {}, changes) {
   return next;
 }
 
+const projectIdentity = ({ name, company = "", period = "" }) => ({ name, company, period });
+const sameProject = (left, right) => JSON.stringify(projectIdentity(left)) === JSON.stringify(projectIdentity(right));
+
+function locateEvidence(item, sourceResume, nextResume, changes) {
+  const match = /^projects\[(\d+)\](.*)$/.exec(item.target);
+  if (!match) return item;
+  const originalIndex = Number(match[1]);
+  const project = item.project ?? sourceResume?.projects?.[originalIndex];
+  if (!project) throw new Error(`${item.target}: 근거를 연결할 원본 프로젝트가 없습니다.`);
+  let anchor = projectIdentity(project);
+  // 항목 부분 수정으로 이름·회사·기간을 바꾼 경우에는 동일 항목의 새 식별 정보를 따른다.
+  if (!Object.hasOwn(changes, "projects") && Object.hasOwn(changes, `projects[${originalIndex}]`)
+    && sameProject(sourceResume?.projects?.[originalIndex] ?? anchor, anchor)) {
+    anchor = projectIdentity(nextResume.projects[originalIndex]);
+  }
+  const matches = nextResume.projects.flatMap((candidate, index) => sameProject(candidate, anchor) ? [index] : []);
+  const rest = { ...item };
+  delete rest.targetStatus;
+  if (matches.length !== 1) return { ...rest, project: anchor, targetStatus: "detached" };
+  return { ...rest, project: anchor, target: `projects[${matches[0]}]${match[2]}` };
+}
+
 export function mergeDocument(previous, patch) {
   const { resume, company, evidence = [] } = patchSchema.parse(patch);
-  const carried = [...(previous.evidence ?? []), ...evidence];
-  return documentSchema.parse({ resume: mergeResume(previous.resume, resume), company: company ?? previous.company, ...(carried.length && { evidence: carried }) });
+  const next = documentSchema.parse({ resume: mergeResume(previous.resume, resume), company: company ?? previous.company });
+  const carried = [
+    ...(previous.evidence ?? []).map(item => locateEvidence(item, previous.resume, next.resume, resume)),
+    ...evidence.map(item => locateEvidence(item, next.resume, next.resume, {})),
+  ];
+  return { ...next, ...(carried.length && { evidence: carried }) };
 }
 
 export async function readMaster() {
