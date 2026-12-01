@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { checkTailoredPair, checkTailoredSummary, type TailoredSummary } from "../evals/resume-editor-checks";
+import { tailoringBaseResume as resume, tailoringCases } from "../fixtures/resume-editor-cases";
+
+const [commerce, hrSaas] = tailoringCases;
+
+// 실제 편집 세션에서 사용자가 승인한 첫 문장을 비식별화한 기준 답이다.
+const approvedCommerce: TailoredSummary = {
+  firstSentence: "병·의원 대상 B2B 쇼핑몰을 고도몰에서 자사 플랫폼으로 전환하며 3년치 쇼핑몰 데이터를 스크립트로 이관하고, 회원 도메인과 SAP·DocuSign·이메일/SMS/카카오톡 알림 연동을 개발한 Java/Spring 백엔드 개발자입니다.",
+  summary: "병·의원 대상 B2B 쇼핑몰을 고도몰에서 자사 플랫폼으로 전환하며 3년치 쇼핑몰 데이터를 스크립트로 이관하고, 회원 도메인과 SAP·DocuSign·이메일/SMS/카카오톡 알림 연동을 개발한 Java/Spring 백엔드 개발자입니다.",
+  evidence: [
+    { claim: "고도몰 전환", source: "병·의원 대상 고도몰 기반 웹 쇼핑몰을 자사 플랫폼으로 전환하고 BOS, 입점사, 플랫폼 영역을 개발.", answer: "", requirement: "Java/Spring 기반 웹 서비스 개발·운영 경험 3년 이상" },
+    { claim: "3년치 이관", source: "", answer: "3년치 데이터, 스크립트로 옮김", requirement: "이커머스 도메인 경험 (주문, 쿠폰, 포인트, 회원, CRM 등)" },
+  ],
+  missingFacts: [],
+};
+const approvedHrSaas: TailoredSummary = {
+  firstSentence: "병·의원 대상 B2B 쇼핑몰 플랫폼에서 회원 가입 승인, DocuSign 거래약정서 서명, 이메일·SMS·카카오톡 알림 발송의 상태 전이를 구현한 Java/Spring 백엔드 개발자입니다.",
+  summary: "병·의원 대상 B2B 쇼핑몰 플랫폼에서 회원 가입 승인, DocuSign 거래약정서 서명, 이메일·SMS·카카오톡 알림 발송의 상태 전이를 구현한 Java/Spring 백엔드 개발자입니다.",
+  evidence: [{ claim: "상태 전이", source: "DocuSign 기반 거래약정서 작성·서명 프로세스 구현.", answer: "저거 다 구현함.", requirement: "RDB기반 데이터 모델 (ERD) 이해 및 비즈니스 상태전이 구현 경험 (필수)" }],
+  missingFacts: ["각 흐름의 상태 이름"],
+};
+
+describe("tailored summary checks", () => {
+  it("passes the approved first sentences for both jobs", () => {
+    expect(checkTailoredSummary(approvedCommerce, commerce!, resume).failures).toEqual([]);
+    expect(checkTailoredSummary(approvedHrSaas, hrSaas!, resume).failures).toEqual([]);
+    expect(checkTailoredPair(approvedCommerce, approvedHrSaas).failures).toEqual([]);
+  });
+
+  it("flags unsupported claims, missing requirement links and invented evidence", () => {
+    const invented: TailoredSummary = {
+      ...approvedCommerce,
+      firstSentence: "주문·결제 도메인을 개발한 백엔드 개발자입니다.",
+      summary: "주문·결제 도메인을 개발한 백엔드 개발자입니다.",
+      evidence: [{ claim: "주문", source: "주문 API 개발.", answer: "", requirement: "" }, { claim: "x", source: "", answer: "", requirement: "" }],
+    };
+    expect(checkTailoredSummary(invented, commerce!, resume).failures).toEqual([
+      "missing-requirement:쇼핑몰|커머스",
+      "missing-requirement:연동",
+      "forbidden:주문",
+      "forbidden:결제",
+      "evidence-source-not-found:주문 API 개발.",
+      "evidence-without-basis:x",
+    ]);
+  });
+
+  it("rejects a long first sentence that is not the start of the summary", () => {
+    const sentence = "병·의원 대상 B2B 쇼핑몰 상태 전이 ".repeat(8) + "개발자입니다.";
+    const result = checkTailoredSummary({ ...approvedHrSaas, firstSentence: sentence, summary: "다른 요약입니다." }, hrSaas!, resume);
+    expect(result.failures).toEqual(expect.arrayContaining(["first-sentence-too-long", "summary-does-not-start-with-first-sentence"]));
+  });
+
+  it("flags two jobs that receive the same first sentence", () => {
+    expect(checkTailoredPair(approvedHrSaas, approvedHrSaas).failures).toEqual(["same-first-sentence"]);
+  });
+});

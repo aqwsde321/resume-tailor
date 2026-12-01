@@ -7,7 +7,8 @@ export type SkillName =
   | "discover-experience"
   | "prepare-interview"
   | "write-follow-up"
-  | "tailor-resume";
+  | "tailor-resume"
+  | "resume-editor";
 export type InputMode = "text" | "file" | "url";
 export type TaskKind =
   | "resume"
