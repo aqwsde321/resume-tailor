@@ -9,6 +9,7 @@ import { z } from "zod";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const load = createJiti(import.meta.url, { alias: { "@": path.join(root, "src") } });
+export const dataDir = path.resolve(process.env.RESUME_DATA_DIR || path.join(root, "private-data"));
 const { ResumeSchema, CompanySchema, IntroSchema } = await load.import("@/shared/lib/schemas");
 const text = z.string().trim().min(1);
 export const evidenceSchema = z.object({
@@ -32,10 +33,37 @@ export const patchFields = {
 };
 const patchSchema = z.object(patchFields).strict();
 
+// "projects[1]"처럼 지정한 배열 항목은 기존 항목 위에 바꾼 필드만 덮어쓴다.
+function mergeResume(previous = {}, changes) {
+  const next = { ...previous };
+  for (const [key, value] of Object.entries(changes)) {
+    const item = /^(\w+)\[(\d+)\]$/.exec(key);
+    if (!item) {
+      next[key] = value;
+      continue;
+    }
+    const [, field, position] = item;
+    const index = Number(position);
+    if (!Array.isArray(next[field]) || index >= next[field].length) throw new Error(`${key}: 수정할 기존 항목이 없습니다.`);
+    const list = [...next[field]];
+    const isObject = target => target && typeof target === "object" && !Array.isArray(target);
+    list[index] = isObject(list[index]) && isObject(value) ? { ...list[index], ...value } : value;
+    next[field] = list;
+  }
+  return next;
+}
+
 export function mergeDocument(previous, patch) {
   const { resume, company, evidence = [] } = patchSchema.parse(patch);
   const carried = [...(previous.evidence ?? []), ...evidence];
-  return documentSchema.parse({ resume: { ...previous.resume, ...resume }, company: company ?? previous.company, ...(carried.length && { evidence: carried }) });
+  return documentSchema.parse({ resume: mergeResume(previous.resume, resume), company: company ?? previous.company, ...(carried.length && { evidence: carried }) });
+}
+
+export async function readMaster() {
+  const { createWorkspaceStore } = await load.import("@/server/workspace-store");
+  const resume = (await createWorkspaceStore(path.join(dataDir, "workspace")).read()).master?.resume;
+  if (!resume) throw new Error("저장된 공통 이력서가 없습니다.");
+  return { resume };
 }
 
 export async function publish(filename, data) {

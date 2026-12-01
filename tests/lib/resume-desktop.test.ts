@@ -4,6 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
+import { newTextDocument } from "@/entities/workspace/model/operations";
+import { createEmptyWorkspace } from "@/entities/workspace/model/workspace";
+import { createWorkspaceStore } from "@/server/workspace-store";
+import { ResumeSchema } from "@/shared/lib/schemas";
 import { createPdfResumeFixture } from "../fixtures/pdf-fixture";
 
 const run = promisify(execFile);
@@ -82,6 +86,30 @@ it("saves only changed fields on top of a previous version and carries its evide
     await expect(cli("save", "--from", base, patch, next)).rejects.toThrow();
     await writeFile(patch, JSON.stringify({ resume: { unknownField: "invalid" } }));
     await expect(cli("save", "--from", base, patch, path.join(dir, "invalid.json"))).rejects.toThrow();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);
+
+it("starts from the saved web master and changes one project item without resending other projects", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-master-"));
+  try {
+    const resume = ResumeSchema.parse(createPdfResumeFixture({ pdfProfileImageDataUrl: "data:image/png;base64,AAAA" }));
+    const store = createWorkspaceStore(path.join(dir, "workspace"));
+    const master = { id: "11111111-1111-4111-8111-111111111111", version: 1, document: newTextDocument("resume", "원본", "내용"), resume, enrichment: [], updatedAt: new Date().toISOString() };
+    await store.save({ ...createEmptyWorkspace(), master }, 0);
+    const env = { ...process.env, RESUME_DATA_DIR: dir };
+    const save = (...args: string[]) => run(process.execPath, ["scripts/resume.mjs", "save", "--from", ...args], { env });
+    const patch = path.join(dir, "patch.json");
+    const highlights = [...resume.projects[0].highlights, "상태 전이 구현."];
+    await writeFile(patch, JSON.stringify({ resume: { "projects[0]": { highlights } } }));
+    const next = path.join(dir, "next.json");
+    await save("master", patch, next);
+    const saved = JSON.parse(await readFile(next, "utf8"));
+    expect(saved.resume.projects).toEqual([{ ...resume.projects[0], highlights }, ...resume.projects.slice(1)]);
+    expect(saved.resume.pdfProfileImageDataUrl).toBe(resume.pdfProfileImageDataUrl);
+    await writeFile(patch, JSON.stringify({ resume: { [`projects[${resume.projects.length}]`]: { name: "missing" } } }));
+    await expect(save("master", patch, path.join(dir, "out-of-range.json"))).rejects.toThrow();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -4,10 +4,9 @@ import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { designFields, firstPage, pdfOptions, documentSchema, load, mergeDocument, patchFields, publish, renderDocument, root } from "./resume-files.mjs";
+import { dataDir as data, designFields, firstPage, pdfOptions, documentSchema, load, mergeDocument, patchFields, publish, readMaster, renderDocument, root } from "./resume-files.mjs";
 
 process.chdir(root);
-const data = path.resolve(process.env.RESUME_DATA_DIR || path.join(root, "private-data"));
 const versions = path.join(data, "resumes");
 const version = z.string().min(1).max(120).regex(/^[\p{L}\p{N}_-]+$/u).refine(name => name !== "master");
 const sourceId = z.union([z.literal("master"), version]);
@@ -17,11 +16,7 @@ const server = new McpServer({ name: "resume-tailor", version: "1.0.0" }, { inst
 const { createWorkspaceStore } = await load.import("@/server/workspace-store");
 const workspace = createWorkspaceStore(path.join(data, "workspace"));
 async function readResume(source) {
-  if (source === "master") {
-    const resume = (await workspace.read()).master?.resume;
-    if (!resume) throw new Error("저장된 공통 이력서가 없습니다.");
-    return { resume };
-  }
+  if (source === "master") return readMaster();
   return documentSchema.parse(JSON.parse(await readFile(path.join(versions, source + ".json"), "utf8")));
 }
 
@@ -47,7 +42,7 @@ server.registerTool("read_resume", { description: "사용자가 지정한 버전
   return text(document);
 });
 server.registerTool("save_resume", {
-  description: "확인받은 문구를 새 버전에 저장합니다. source가 있으면 resume에 변경한 최상위 필드만 전달합니다. 배열 수정 시 전체 배열을 포함합니다. 회사별 버전에는 company 전체를 포함합니다. evidence에는 이번에 승인한 수정안마다 target(필드 경로), before, after와 원본 문장(source) 또는 질문·답변(question, answer), 공고 요건(requirement)을 넣습니다. source 버전의 evidence는 자동으로 이어집니다.",
+  description: "확인받은 문구를 새 버전에 저장합니다. source가 있으면 resume에 변경한 최상위 필드만 전달합니다. 배열의 기존 항목 하나만 고칠 때는 \"projects[1]\": {\"highlights\": [...]}처럼 항목 위치와 바꾼 필드만 전달하고, 항목 추가·삭제 시에는 전체 배열을 전달합니다. 회사별 버전에는 company 전체를 포함합니다. evidence에는 이번에 승인한 수정안마다 target(필드 경로), before, after와 원본 문장(source) 또는 질문·답변(question, answer), 공고 요건(requirement)을 넣습니다. source 버전의 evidence는 자동으로 이어집니다.",
   inputSchema: { source: sourceId.optional(), version, ...patchFields },
 }, async ({ source, version, ...patch }) => {
   const document = mergeDocument(source ? await readResume(source) : {}, patch);
