@@ -35,3 +35,27 @@ it("opens a desktop session, saves a base and tailored resume, then returns a PD
     await rm(directory, { recursive: true, force: true });
   }
 }, 30000);
+
+it("keeps confirmed evidence with each version and carries it into derived versions", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "resume-mcp-"));
+  const client = new Client({ name: "desktop-test", version: "1" });
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath, args: [path.resolve("scripts/resume-mcp.mjs")],
+      env: { RESUME_DATA_DIR: directory, PATH: process.env.PATH ?? "" },
+    }));
+    const call = (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
+    const answered = { target: "summary", before: "신고 상태 관리 API 개발", after: "신고 접수·검토·처리 상태 전이 설계", source: "신고 상태 관리 API 개발", question: "신고 접수 뒤 어떤 상태를 거쳤나요?", answer: "접수, 검토, 반려 또는 처리" };
+    expect((await call("save_resume", { version: "base", resume: { summary: answered.after }, evidence: [answered] })).isError).toBeFalsy();
+    expect((await call("save_resume", { version: "unsupported", resume: { summary: "근거 없는 문장" }, evidence: [{ target: "summary", after: "근거 없는 문장" }] })).isError).toBe(true);
+    const requirement = { target: "projects", after: "상태 전이 테스트 작성", requirement: "상태 전이 설계 경험", answer: "전이별 테스트 작성" };
+    expect((await call("save_resume", { version: "job", source: "base", resume: {}, company: { companyName: "Example" }, evidence: [requirement] })).isError).toBeFalsy();
+    const job = await call("read_resume", { source: "job" });
+    if (!Array.isArray(job.content)) throw new Error("Missing resume");
+    expect(JSON.parse(job.content[0].text).evidence).toEqual([answered, requirement]);
+    expect(JSON.parse(await readFile(path.join(directory, "resumes/base.json"), "utf8")).evidence).toEqual([answered]);
+  } finally {
+    await client.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 30000);

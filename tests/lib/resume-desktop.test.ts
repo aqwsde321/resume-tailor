@@ -27,6 +27,13 @@ it("imports source text and saves distinct approved versions without replacing a
     const company = path.join(dir, "company.json");
     await cli("save", input, company);
     expect(JSON.parse(await readFile(company, "utf8")).resume.summary).toBe("Confirmed achievement");
+    const evidence = [{ target: "summary", before: "", after: "Confirmed achievement", question: "What changed?", answer: "Latency halved" }];
+    await writeFile(input, JSON.stringify({ resume: { ...resume, summary: "Confirmed achievement" }, evidence }));
+    const supported = path.join(dir, "supported.json");
+    await cli("save", input, supported);
+    expect(JSON.parse(await readFile(supported, "utf8")).evidence).toEqual(evidence);
+    await writeFile(input, JSON.stringify({ resume, evidence: [{ target: "summary", after: "Unsupported" }] }));
+    await expect(cli("save", input, path.join(dir, "unsupported.json"))).rejects.toThrow();
     await writeFile(input, JSON.stringify({ resume: { unknownField: "invalid" } }));
     await expect(cli("save", input, path.join(dir, "invalid.json"))).rejects.toThrow();
   } finally {
