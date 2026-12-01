@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { firstPage, pdfOptions, documentSchema, load, publish, renderDocument } from "./resume-files.mjs";
+import { firstPage, pdfOptions, documentSchema, load, mergeDocument, publish, renderDocument } from "./resume-files.mjs";
 
 async function main([command, input, output, ...extra]) {
   if (command === "extract" && input && !output) {
@@ -17,6 +17,14 @@ async function main([command, input, output, ...extra]) {
   }
   if (command === "pdf-options" && !input) {
     console.log(JSON.stringify(pdfOptions, null, 2));
+    return;
+  }
+  if (command === "save" && input === "--from" && output && extra.length === 2) {
+    const [patch, target] = extra;
+    const previous = documentSchema.parse(JSON.parse(await readFile(output, "utf8")));
+    const document = mergeDocument(previous, JSON.parse(await readFile(patch, "utf8")));
+    await publish(target, JSON.stringify(document, null, 2) + "\n");
+    console.log(path.resolve(target));
     return;
   }
   if (input && output && ((command === "save" && !extra.length) || (command === "pdf" && extra.length <= 3))) {
@@ -37,7 +45,7 @@ async function main([command, input, output, ...extra]) {
     console.log(path.resolve(output));
     return;
   }
-  throw new Error("사용법: npm run resume -- extract <이력서 파일> | job <공고 URL> | save <초안.json> <새 버전.json> | pdf-options | pdf <승인본.json> <새 파일.pdf> [양식 색상 [#RRGGBB]]");
+  throw new Error("사용법: npm run resume -- extract <이력서 파일> | job <공고 URL> | save <초안.json> <새 버전.json> | save --from <기존 버전.json> <변경분.json> <새 버전.json> | pdf-options | pdf <승인본.json> <새 파일.pdf> [양식 색상 [#RRGGBB]]");
 }
 
 main(process.argv.slice(2)).catch((error) => {

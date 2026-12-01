@@ -62,3 +62,27 @@ it.each([false, true])("renders the approved summary on page one (company versio
     await rm(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+it("saves only changed fields on top of a previous version and carries its evidence", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-patch-"));
+  try {
+    const resume = createPdfResumeFixture({ pdfProfileImageDataUrl: "data:image/png;base64,AAAA" });
+    const earlier = { target: "summary", after: resume.summary, source: "원본 요약" };
+    const base = path.join(dir, "base.json");
+    await writeFile(base, JSON.stringify({ resume, company: { companyName: "AINJOB" }, evidence: [earlier] }));
+    const patch = path.join(dir, "patch.json");
+    const added = { target: "summary", before: resume.summary, after: "상태 전이 설계", question: "어떤 상태를 거쳤나요?", answer: "접수, 검토, 처리" };
+    await writeFile(patch, JSON.stringify({ resume: { summary: "상태 전이 설계" }, evidence: [added] }));
+    const next = path.join(dir, "next.json");
+    await cli("save", "--from", base, patch, next);
+    const saved = JSON.parse(await readFile(next, "utf8"));
+    expect(saved.resume).toEqual({ ...resume, summary: "상태 전이 설계" });
+    expect(saved.company.companyName).toBe("AINJOB");
+    expect(saved.evidence).toEqual([earlier, added]);
+    await expect(cli("save", "--from", base, patch, next)).rejects.toThrow();
+    await writeFile(patch, JSON.stringify({ resume: { unknownField: "invalid" } }));
+    await expect(cli("save", "--from", base, patch, path.join(dir, "invalid.json"))).rejects.toThrow();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);

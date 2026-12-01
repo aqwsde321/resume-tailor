@@ -4,7 +4,7 @@ import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { designFields, firstPage, pdfOptions, documentSchema, load, publish, renderDocument, root } from "./resume-files.mjs";
+import { designFields, firstPage, pdfOptions, documentSchema, load, mergeDocument, patchFields, publish, renderDocument, root } from "./resume-files.mjs";
 
 process.chdir(root);
 const data = path.resolve(process.env.RESUME_DATA_DIR || path.join(root, "private-data"));
@@ -48,11 +48,9 @@ server.registerTool("read_resume", { description: "사용자가 지정한 버전
 });
 server.registerTool("save_resume", {
   description: "확인받은 문구를 새 버전에 저장합니다. source가 있으면 resume에 변경한 최상위 필드만 전달합니다. 배열 수정 시 전체 배열을 포함합니다. 회사별 버전에는 company 전체를 포함합니다. evidence에는 이번에 승인한 수정안마다 target(필드 경로), before, after와 원본 문장(source) 또는 질문·답변(question, answer), 공고 요건(requirement)을 넣습니다. source 버전의 evidence는 자동으로 이어집니다.",
-  inputSchema: { source: sourceId.optional(), version, resume: z.record(z.string(), z.unknown()), company: documentSchema.shape.company, evidence: documentSchema.shape.evidence },
-}, async ({ source, version, resume, company, evidence = [] }) => {
-  const previous = source ? await readResume(source) : {};
-  const carried = [...(previous.evidence ?? []), ...evidence];
-  const document = documentSchema.parse({ resume: { ...previous.resume, ...resume }, company: company ?? previous.company, ...(carried.length && { evidence: carried }) });
+  inputSchema: { source: sourceId.optional(), version, ...patchFields },
+}, async ({ source, version, ...patch }) => {
+  const document = mergeDocument(source ? await readResume(source) : {}, patch);
   const filename = path.join(versions, version + ".json");
   await publish(filename, JSON.stringify(document, null, 2) + "\n");
   return text(filename);

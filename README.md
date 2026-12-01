@@ -18,7 +18,7 @@ Claude Desktop의 개발자 설정에서 기존 `mcpServers`에 아래 항목을
 }
 ```
 
-확인한 문구를 저장하면 두 앱에서 같은 `private-data/resumes/` 버전을 다시 읽을 수 있습니다. Codex에서는 `$resume-pdf`, Claude Desktop에서는 “이력서 PDF 양식과 색상을 보여줘”로 디자인을 고릅니다. CLI에서는 `npm run resume -- pdf-options`로 목록을 확인하고 `npm run resume -- pdf 승인본.json 이력서.pdf minimal teal`로 PDF와 첫 페이지 PNG를 출력합니다. Claude에서 PDF를 요청하면 저장 경로와 첫 페이지 이미지가 대화에 표시됩니다.
+확인한 문구를 저장하면 두 앱에서 같은 `private-data/resumes/` 버전을 다시 읽을 수 있습니다. CLI에서는 `npm run resume -- save --from 기존.json 변경분.json 새버전.json`으로 바꾼 필드와 근거만 이어 저장합니다. Codex에서는 `$resume-pdf`, Claude Desktop에서는 “이력서 PDF 양식과 색상을 보여줘”로 디자인을 고릅니다. CLI에서는 `npm run resume -- pdf-options`로 목록을 확인하고 `npm run resume -- pdf 승인본.json 이력서.pdf minimal teal`로 PDF와 첫 페이지 PNG를 출력합니다. Claude에서 PDF를 요청하면 저장 경로와 첫 페이지 이미지가 대화에 표시됩니다.
 
 ## 사용 흐름
 

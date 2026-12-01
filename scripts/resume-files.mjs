@@ -25,6 +25,18 @@ export const documentSchema = z.object({
   company: CompanySchema.optional(),
   evidence: z.array(evidenceSchema).optional(),
 }).strict();
+export const patchFields = {
+  resume: z.record(z.string(), z.unknown()).default({}),
+  company: CompanySchema.optional(),
+  evidence: z.array(evidenceSchema).optional(),
+};
+const patchSchema = z.object(patchFields).strict();
+
+export function mergeDocument(previous, patch) {
+  const { resume, company, evidence = [] } = patchSchema.parse(patch);
+  const carried = [...(previous.evidence ?? []), ...evidence];
+  return documentSchema.parse({ resume: { ...previous.resume, ...resume }, company: company ?? previous.company, ...(carried.length && { evidence: carried }) });
+}
 
 export async function publish(filename, data) {
   const directory = path.dirname(filename);
