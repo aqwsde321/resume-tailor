@@ -21,7 +21,13 @@ it("opens a desktop session, saves a base and tailored resume, then returns a PD
     expect((await call("save_resume", { version: "job", source: "base", resume: { summary: "Approved summary" }, company: { companyName: "Example" } })).isError).toBeFalsy();
     const item = await call("read_resume", { source: "job" });
     expect(item.content).toEqual([expect.objectContaining({ text: expect.stringContaining("Sample") })]);
+    expect((await call("list_pdf_options", {})).content).toEqual([expect.objectContaining({ text: expect.stringContaining("forest") })]);
+    expect((await call("render_pdf", { version: "job", themeId: "custom" })).isError).toBe(true);
+    const styled = await call("render_pdf", { version: "job", templateId: "modern", themeId: "forest" });
     const rendered = await call("render_pdf", { version: "job" });
+    if (!Array.isArray(styled.content) || !Array.isArray(rendered.content)) throw new Error("Missing PDF results");
+    expect(styled.content[1]).toMatchObject({ type: "image" });
+    expect(styled.content[1]).not.toEqual(rendered.content[1]);
     expect(rendered.content).toEqual([expect.objectContaining({ type: "text" }), expect.objectContaining({ type: "image", mimeType: "image/png" })]);
     expect((await readFile(path.join(directory, "resumes/base.json"), "utf8"))).toContain("Base summary");
   } finally {

@@ -1,12 +1,10 @@
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { documentSchema, load, publish, renderDocument, root } from "./resume-files.mjs";
+import { designFields, firstPage, pdfOptions, documentSchema, load, publish, renderDocument, root } from "./resume-files.mjs";
 
 process.chdir(root);
 const data = path.resolve(process.env.RESUME_DATA_DIR || path.join(root, "private-data"));
@@ -14,7 +12,7 @@ const versions = path.join(data, "resumes");
 const version = z.string().min(1).max(120).regex(/^[\p{L}\p{N}_-]+$/u).refine(name => name !== "master");
 const sourceId = z.union([z.literal("master"), version]);
 const text = value => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
-const instructions = "기본 이력서를 다듬거나 공고 URL·본문의 필수·우대 요건을 분석한다. 원본 프로젝트에서 빠진 사실만 한 번에 하나씩 묻고 답을 기다린다. 기존 문장·수정안·공고 및 경험 근거를 나란히 보여준다. 사용자가 확인한 문구만 새 버전에 저장한다. PDF는 요청한 승인 버전으로 만든다.";
+const instructions = "기본 이력서를 다듬거나 공고 URL·본문의 필수·우대 요건을 분석한다. 원본 프로젝트에서 빠진 사실만 한 번에 하나씩 묻고 답을 기다린다. 기존 문장·수정안·공고 및 경험 근거를 나란히 보여준다. 사용자가 확인한 문구만 새 버전에 저장한다. PDF 요청 시 list_pdf_options에서 양식과 색상을 안내하고 선택한 디자인으로 render_pdf를 호출한다.";
 const server = new McpServer({ name: "resume-tailor", version: "1.0.0" }, { instructions });
 const { createWorkspaceStore } = await load.import("@/server/workspace-store");
 const workspace = createWorkspaceStore(path.join(data, "workspace"));
@@ -58,13 +56,14 @@ server.registerTool("save_resume", {
   await publish(filename, JSON.stringify(document, null, 2) + "\n");
   return text(filename);
 });
-server.registerTool("render_pdf", { description: "지정한 이력서 버전의 PDF 경로와 첫 페이지 이미지를 반환합니다.", inputSchema: { version: sourceId } }, async ({ version }) => {
-  const pdf = await renderDocument(await readResume(version));
+server.registerTool("list_pdf_options", { description: "이력서 PDF 양식, 기본 색상 및 직접 지정 색상을 조회합니다.", inputSchema: {} }, async () => text(pdfOptions));
+server.registerTool("render_pdf", { description: "지정한 이력서 버전의 PDF 경로와 첫 페이지 이미지를 반환합니다.", inputSchema: { version: sourceId, ...designFields } }, async ({ version, ...design }) => {
+  const pdf = await renderDocument(await readResume(version), design);
   const filename = path.join(data, "pdf", version + "-" + randomUUID() + ".pdf");
   await publish(filename, pdf);
   const result = text(filename);
   try {
-    const { stdout } = await promisify(execFile)("pdftoppm", ["-f", "1", "-l", "1", "-singlefile", "-scale-to", "1200", "-png", filename], { encoding: "buffer", maxBuffer: 12 * 1024 * 1024 });
+    const stdout = await firstPage(filename);
     result.content.push({ type: "image", mimeType: "image/png", data: stdout.toString("base64") });
   } catch {
     result.content.push({ type: "text", text: "PDF를 저장했습니다. 첫 페이지 미리보기에는 Poppler가 필요합니다." });

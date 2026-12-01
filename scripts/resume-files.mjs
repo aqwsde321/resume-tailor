@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { link, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -22,7 +24,26 @@ export async function publish(filename, data) {
   }
 }
 
-export async function renderDocument(document) {
+const { PDF_TEMPLATE_IDS, PDF_TEMPLATE_OPTIONS } = await load.import("@/entities/pdf/model/templates");
+const { PDF_THEME_IDS, PDF_THEME_OPTIONS } = await load.import("@/entities/pdf/model/themes");
+export const pdfOptions = { templates: PDF_TEMPLATE_OPTIONS, themes: PDF_THEME_OPTIONS, custom: "#RRGGBB" };
+export const designFields = {
+  templateId: z.enum(PDF_TEMPLATE_IDS).optional(),
+  themeId: z.enum(PDF_THEME_IDS).optional(),
+  customAccentHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+};
+const designSchema = z.object(designFields).refine(
+  design => (design.themeId === "custom") === Boolean(design.customAccentHex),
+  "사용자 지정 색상은 custom 테마와 #RRGGBB 값을 함께 지정하세요.",
+);
+
+export async function firstPage(filename) {
+  const { stdout } = await promisify(execFile)("pdftoppm", ["-f", "1", "-l", "1", "-singlefile", "-scale-to", "1200", "-png", path.resolve(filename)], { encoding: "buffer", maxBuffer: 12 * 1024 * 1024 });
+  return stdout;
+}
+
+export async function renderDocument(document, design = {}) {
+  const { templateId, themeId, customAccentHex } = designSchema.parse(design);
   const { buildResumePdf } = await load.import("@/server/pdf/build");
-  return buildResumePdf(document.resume, IntroSchema.parse({}), document.company ?? CompanySchema.parse({}));
+  return buildResumePdf(document.resume, IntroSchema.parse({}), document.company ?? CompanySchema.parse({}), templateId, themeId, customAccentHex);
 }
