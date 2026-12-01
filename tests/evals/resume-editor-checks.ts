@@ -44,7 +44,7 @@ function collectText(value: unknown): string[] {
 export function checkTailoredSummary(output: TailoredSummary, fixture: TailoringCase, resume: Resume) {
   const failures: string[] = [];
   const first = normalize(output.firstSentence);
-  if (!first || first.length > FIRST_SENTENCE_MAX_LENGTH) failures.push("first-sentence-too-long");
+  if (!first || first.length > (fixture.firstSentenceMaxLength ?? FIRST_SENTENCE_MAX_LENGTH)) failures.push("first-sentence-too-long");
   if (!normalize(output.summary).startsWith(first)) failures.push("summary-does-not-start-with-first-sentence");
   for (const group of fixture.mustMention) {
     if (!group.some((phrase) => first.includes(phrase))) failures.push(`missing-requirement:${group.join("|")}`);

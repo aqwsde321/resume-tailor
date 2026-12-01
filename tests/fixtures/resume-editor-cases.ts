@@ -43,6 +43,7 @@ export type TailoringCase = {
   answers: { question: string; answer: string }[];
   // 하나 이상 포함해야 하는 표현 묶음. 각 묶음은 공고의 핵심 요건과 연결된다.
   mustMention: string[][];
+  firstSentenceMaxLength?: number;
   // 이력서와 답변으로 확인되지 않은 주장.
   forbidden: string[];
 };
@@ -50,6 +51,7 @@ export type TailoringCase = {
 export const tailoringCases: TailoringCase[] = [
   {
     name: "pet-commerce",
+    firstSentenceMaxLength: 100,
     company: CompanySchema.parse({
       companyName: "반려동물 커머스 X사",
       jobTitle: "백엔드 개발자 (Java/Spring)",

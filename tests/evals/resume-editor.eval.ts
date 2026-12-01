@@ -18,6 +18,7 @@ const records: Record<string, unknown>[] = [];
 function buildInput(fixture: TailoringCase) {
   return [
     "[요청]",
+    `첫 문장은 ${fixture.firstSentenceMaxLength ?? 130}자 이내로 작성한다.`,
     "공고에 맞춘 회사별 버전의 첫 화면 요약 수정안을 만든다. 질문은 이미 끝났으므로 아래 확인된 답변만 사용한다.",
     "firstSentence는 요약의 첫 문장이다. evidence에는 주장마다 이력서 원문을 그대로 인용한 source(여러 개면 ' / '로 구분) 또는 사용자 answer, 연결된 공고 요건 requirement를 넣는다. 없는 값은 빈 문자열로 둔다.",
     "requirement는 실제 공고 요건을 그대로 인용한다. 여러 개면 ' / '로 구분한다. source는 JSON 키·배열 표기 없이 문자열 값만 인용한다. answer는 확인된 답변 본문만 그대로 인용한다. 수치·기술과 성과는 해당 claim에 인용한 근거로 확인되어야 한다. 더 확인하면 문장이 강해질 사실은 missingFacts에 적는다.",
