@@ -114,3 +114,20 @@ it("starts from the saved web master and changes one project item without resend
     await rm(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+it("keeps an existing preview image and says why no new preview was written", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-png-"));
+  try {
+    const input = path.join(dir, "approved.json");
+    await writeFile(input, JSON.stringify({ resume: createPdfResumeFixture() }));
+    const preview = path.join(dir, "resume.png");
+    await writeFile(preview, "earlier preview");
+    const { stdout, stderr } = await cli("pdf", input, path.join(dir, "resume.pdf"));
+    expect(stderr).toContain(`같은 이름의 PNG가 이미 있어 미리보기를 저장하지 않았습니다: ${preview}`);
+    expect(stderr).not.toContain("생성에 실패");
+    expect(stdout.trim()).toBe(path.join(dir, "resume.pdf"));
+    expect(await readFile(preview, "utf8")).toBe("earlier preview");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);

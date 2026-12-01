@@ -37,7 +37,8 @@ async function main([command, input, output, ...extra]) {
         await publish(preview, await firstPage(output));
         console.log(preview);
       } catch (error) {
-        console.error("PDF를 저장했지만 첫 페이지 PNG 생성에 실패했습니다.", error.message);
+        if (error.code === "EEXIST") console.error(`PDF를 저장했지만 같은 이름의 PNG가 이미 있어 미리보기를 저장하지 않았습니다: ${preview}`);
+        else console.error("PDF를 저장했지만 첫 페이지 PNG 생성에 실패했습니다.", error.message);
       }
     } else {
       await publish(output, JSON.stringify(document, null, 2) + "\n");
