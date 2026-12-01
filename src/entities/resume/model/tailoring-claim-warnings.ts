@@ -77,6 +77,15 @@ function unsupportedClaims(proposed: Map<string, string>, evidence: string[], re
   return [...proposed].filter(([key]) => !supported.has(key)).map(([, display]) => display);
 }
 
+// 평가와 편집 화면이 같은 수치·기술 판정 규칙을 사용한다.
+export function inspectTailoringClaims(text: string, evidence: string[], technologies: readonly string[] = []): TailoringClaimWarnings {
+  const readTechnologies = technologyMatcher([...commonTechnologies, ...technologies]);
+  return {
+    numbers: unsupportedClaims(numberClaims(text), evidence, numberClaims),
+    technologies: unsupportedClaims(readTechnologies(text), evidence, readTechnologies),
+  };
+}
+
 export function buildTailoringClaimWarnings(
   source: Resume,
   plan: ResumeTailoringPlan,

@@ -21,6 +21,14 @@ const approvedHrSaas: TailoredSummary = {
   missingFacts: ["각 흐름의 상태 이름"],
 };
 
+for (const approved of [approvedCommerce, approvedHrSaas]) {
+  approved.evidence.push({
+    claim: "Java/Spring, SAP·DocuSign 연동",
+    source: "Java / Spring / SAP 연동 / DocuSign",
+    answer: "", requirement: "Java/Spring",
+  });
+}
+
 describe("tailored summary checks", () => {
   it("passes the approved first sentences for both jobs", () => {
     expect(checkTailoredSummary(approvedCommerce, commerce!, resume).failures).toEqual([]);
@@ -35,14 +43,15 @@ describe("tailored summary checks", () => {
       summary: "주문·결제 도메인을 개발한 백엔드 개발자입니다.",
       evidence: [{ claim: "주문", source: "주문 API 개발.", answer: "", requirement: "" }, { claim: "x", source: "", answer: "", requirement: "" }],
     };
-    expect(checkTailoredSummary(invented, commerce!, resume).failures).toEqual([
+    expect(checkTailoredSummary(invented, commerce!, resume).failures).toEqual(expect.arrayContaining([
       "missing-requirement:쇼핑몰|커머스",
       "missing-requirement:연동",
       "forbidden:주문",
       "forbidden:결제",
       "evidence-source-not-found:주문 API 개발.",
       "evidence-without-basis:x",
-    ]);
+      "evidence-requirement-missing",
+    ]));
   });
 
   it("rejects a long first sentence that is not the start of the summary", () => {
@@ -54,4 +63,31 @@ describe("tailored summary checks", () => {
   it("flags two jobs that receive the same first sentence", () => {
     expect(checkTailoredPair(approvedHrSaas, approvedHrSaas).failures).toEqual(["same-first-sentence"]);
   });
+});
+
+it("rejects an invented metric despite real but unrelated evidence and a missing requirement", () => {
+  const sentence = "B2B 쇼핑몰 연동을 개발하고 매출을 500% 높였습니다.";
+  const result = checkTailoredSummary({
+    ...approvedCommerce, firstSentence: sentence, summary: sentence,
+    evidence: [{ claim: sentence, source: resume.projects[0].highlights[1], answer: "", requirement: "" }],
+  }, commerce!, resume);
+  expect(result.failures).toContain("unsupported-number:500%");
+  expect(result.failures).toContain("evidence-requirement-missing");
+});
+
+it("rejects text added to a real answer and an invented requirement", () => {
+  const result = checkTailoredSummary({
+    ...approvedCommerce,
+    evidence: [{ claim: "3년치 이관", source: "", answer: "3년치 데이터, 스크립트로 옮김. 매출 500% 향상", requirement: "매출 성장" }],
+  }, commerce!, resume);
+  expect(result.failures).toContain("evidence-answer-not-found:3년치 데이터, 스크립트로 옮김. 매출 500% 향상");
+  expect(result.failures).toContain("evidence-requirement-not-found:매출 성장");
+});
+
+it("rejects an unsupported qualitative achievement", () => {
+  const sentence = "B2B 쇼핑몰 연동으로 매출을 높였습니다.";
+  expect(checkTailoredSummary({
+    ...approvedCommerce, firstSentence: sentence, summary: sentence,
+    evidence: [{ claim: sentence, source: resume.projects[0].highlights[1], answer: "", requirement: commerce!.company.requirements[0] }],
+  }, commerce!, resume).failures).toContain("unsupported-achievement:매출");
 });

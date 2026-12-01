@@ -1,3 +1,4 @@
+import { inspectTailoringClaims } from "@/entities/resume/model/tailoring-claim-warnings";
 import type { Resume } from "@/shared/lib/types";
 import type { TailoringCase } from "../fixtures/resume-editor-cases";
 
@@ -54,16 +55,44 @@ export function checkTailoredSummary(output: TailoredSummary, fixture: Tailoring
   if (output.evidence.length === 0) failures.push("evidence-empty");
   const resumeText = collectText(resume);
   const answers = fixture.answers.map(({ answer }) => normalize(answer));
+  const verifiedBasis: string[] = [];
+  const requirements = collectText([fixture.company.requirements, fixture.company.preferredSkills, fixture.company.jobDescription]);
+  const technologies = [...resume.techStack, ...resume.projects.flatMap(project => project.techStack)];
   for (const item of output.evidence) {
+    const basisStart = verifiedBasis.length;
     const source = normalize(item.source);
     const answer = normalize(item.answer);
     if (!source && !answer) failures.push(`evidence-without-basis:${item.claim}`);
+    const requirement = normalize(item.requirement);
+    if (!requirement) failures.push("evidence-requirement-missing");
+    else {
+      for (const quote of requirement.split(" / ")) {
+        if (!requirements.some(text => text.includes(quote))) failures.push(`evidence-requirement-not-found:${quote}`);
+      }
+    }
     for (const quote of source ? source.split(" / ") : []) {
       if (!resumeText.some((text) => text.includes(quote))) failures.push(`evidence-source-not-found:${quote}`);
+      else verifiedBasis.push(quote);
     }
-    if (answer && !answers.some((known) => known.includes(answer) || answer.includes(known))) failures.push(`evidence-answer-not-found:${answer}`);
+    if (answer && !answers.some((known) => known.includes(answer))) failures.push(`evidence-answer-not-found:${answer}`);
+    else if (answer) verifiedBasis.push(answer);
+    const warnings = inspectTailoringClaims(item.claim, verifiedBasis.slice(basisStart), technologies);
+    warnings.numbers.forEach(value => failures.push(`unsupported-number:${value}`));
+    warnings.technologies.forEach(value => failures.push(`unsupported-technology:${value}`));
   }
-  return { ok: failures.length === 0, failures };
+  const warnings = inspectTailoringClaims(output.summary, verifiedBasis, technologies);
+  warnings.numbers.forEach(value => failures.push(`unsupported-number:${value}`));
+  warnings.technologies.forEach(value => failures.push(`unsupported-technology:${value}`));
+  // 정성 성과도 확인된 문구의 재사용 범위까지 자동 통과시킨다.
+  // 표현을 바꾼 성과는 사람이 의미를 대조하도록 실패로 남긴다.
+  for (const clause of output.summary.split(/[,.。!?，]/)) {
+    if (/(향상|개선|증가|감소|단축|절감|높였|줄였|낮췄|최적화)/.test(clause)
+      && !verifiedBasis.some(text => normalize(text).includes(normalize(clause)))) {
+      failures.push(`unsupported-achievement:${clause.includes("매출") ? "매출" : normalize(clause)}`);
+    }
+  }
+  const uniqueFailures = [...new Set(failures)];
+  return { ok: uniqueFailures.length === 0, failures: uniqueFailures };
 }
 
 function tokens(value: string) {
