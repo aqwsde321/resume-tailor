@@ -587,7 +587,7 @@ function buildEvidenceMatches(
   company: Company
 ): EvidenceMatch[] {
   return items
-    .map((target, index) => {
+    .flatMap((target, index): EvidenceMatch[] => {
       // 기술 스택 앵커가 있으면 그쪽을 우선 보고, 없으면 일반 키워드 겹침으로 근거를 찾는다.
       const anchors = findTechAnchors(target, company);
       const anchorMatched = anchors.filter((skill) => hasSkillEvidence(skill, resumePhrases, resumeTech));
@@ -599,46 +599,31 @@ function buildEvidenceMatches(
         ...anchorMatched.flatMap(getDistinctiveSkillTokens),
         ...matchedQualifierTokens
       ]);
-      const evidence = findEvidence(entries, unique(evidenceTokens));
+      const evidence = findEvidence(entries, evidenceTokens);
       const hasAnchorCoverage = anchors.length === 0 || anchorMatched.length > 0;
       const hasQualifierCoverage =
         anchors.length > 0
           ? qualifierTokens.length === 0 || matchedQualifierTokens.length > 0
           : matchedQualifierTokens.length > 0;
 
-      const priorityScore = scoreEvidenceMatch(
-        target,
-        type,
-        index,
-        anchorMatched,
-        unique(evidenceTokens).length,
-        evidence,
-        company
-      );
-      const priorityReason = buildPriorityReason(type, index, anchorMatched, evidence);
+      if (evidence.length === 0 || !hasAnchorCoverage || !hasQualifierCoverage) {
+        return [];
+      }
 
-      return {
+      return [{
         target,
         evidence,
-        priorityScore,
-        priorityReason
-      };
-    })
-    .filter((item, index) => {
-      const target = items[index];
-      const anchors = findTechAnchors(target, company);
-      const anchorMatched = anchors.filter((skill) => hasSkillEvidence(skill, resumePhrases, resumeTech));
-      const qualifierTokens = getQualifierTokens(target, anchors);
-      const matchedQualifierTokens = qualifierTokens.filter((token) =>
-        hasResumeTokenEvidence(token, resumeKeywords, entries)
-      );
-      const hasAnchorCoverage = anchors.length === 0 || anchorMatched.length > 0;
-      const hasQualifierCoverage =
-        anchors.length > 0
-          ? qualifierTokens.length === 0 || matchedQualifierTokens.length > 0
-          : matchedQualifierTokens.length > 0;
-
-      return item.evidence.length > 0 && hasAnchorCoverage && hasQualifierCoverage;
+        priorityScore: scoreEvidenceMatch(
+          target,
+          type,
+          index,
+          anchorMatched,
+          evidenceTokens.length,
+          evidence,
+          company
+        ),
+        priorityReason: buildPriorityReason(type, index, anchorMatched, evidence)
+      }];
     })
     .sort((left, right) => right.priorityScore - left.priorityScore || right.evidence.length - left.evidence.length);
 }
