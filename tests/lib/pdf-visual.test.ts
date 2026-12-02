@@ -12,6 +12,9 @@ import { companyFixture, createPdfResumeFixture, introFixture, PDF_VISUAL_CASES,
 const hasTypst = spawnSync("typst", ["--version"], { encoding: "utf8" }).status === 0;
 const hasPdftoppm = spawnSync("pdftoppm", ["-v"], { encoding: "utf8" }).status === 0;
 const describeWithVisualTools = hasTypst && hasPdftoppm ? describe : describe.skip;
+// typographic 양식은 macOS 시스템 세리프 폰트를 쓰므로, 폰트가 없는 환경(Linux CI 등)에서는 기준 이미지와 비교하지 않는다.
+const installedFonts = hasTypst ? spawnSync("typst", ["fonts"], { encoding: "utf8" }).stdout.split("\n").map((name) => name.trim()) : [];
+const hasTypographicFonts = installedFonts.includes("Iowan Old Style");
 const shouldUpdateBaselines = process.env.UPDATE_PDF_VISUAL_BASELINES === "1";
 const baselineDir = path.join(process.cwd(), "tests", "fixtures", "pdf-visual", "baselines");
 const debugDir = path.join(process.cwd(), "output", "pdf-visual");
@@ -111,7 +114,8 @@ function buildResumeForVisualCase(withProfileImage: boolean) {
 
 describeWithVisualTools("pdf visual regression", () => {
   for (const visualCase of PDF_VISUAL_CASES) {
-    it(`${visualCase.id} 첫 페이지 레이아웃이 baseline과 크게 달라지지 않는다`, async () => {
+    const itWithFonts = visualCase.templateId === "typographic" && !hasTypographicFonts ? it.skip : it;
+    itWithFonts(`${visualCase.id} 첫 페이지 레이아웃이 baseline과 크게 달라지지 않는다`, async () => {
       const baselinePath = path.join(baselineDir, `${visualCase.id}.png`);
       const actualPath = path.join(debugDir, `${visualCase.id}.actual.png`);
       const resume = buildResumeForVisualCase(visualCase.withProfileImage);
