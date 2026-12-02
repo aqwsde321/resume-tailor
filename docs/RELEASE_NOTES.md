@@ -5,6 +5,14 @@
 
 ## Unreleased
 
+### Docker 실행 제거와 CI 정리
+
+- `Dockerfile`, `.dockerignore`, `docker-compose.yml`과 Docker Hub 이미지 배포를 제거하고 로컬 실행만 안내
+- GitHub Actions를 검증 전용 CI(`ci.yml`)로 바꾸고 Typst 0.14.2와 Poppler를 설치해 PDF 출력 테스트까지 실행
+- CI 실행 경로 필터를 현재 코드 위치인 `src/**` 기준으로 수정
+- Docker 이미지 전용이던 Next.js `output: "standalone"` 설정 제거
+- Typst 미설치 안내에서 Docker 이미지 사용 문구 제거
+
 ### 대화형 이력서 편집 (Codex·Claude Desktop)
 
 - `resume-editor` 스킬로 웹 서버 없이 대화에서 질문·답변을 받아 기본 이력서와 회사별 이력서를 완성

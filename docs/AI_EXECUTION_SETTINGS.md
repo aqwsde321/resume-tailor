@@ -27,7 +27,7 @@ Codex는 기존 `@openai/codex-sdk` 경로를 사용한다. `CODEX_CLI_PATH`로 
 
 두 제공자 모두 입력 원문을 이스케이프하지 않고, 입력 해시로 만든 고유 표식 줄 사이에 둔다. 원문 안의 가짜 종료 표식은 데이터로 남는다.
 
-Claude Code는 설치된 `claude` CLI를 사용한다. `CLAUDE_CLI_PATH`로 실행 파일을 지정할 수 있다. Claude Code 인증이 필요한 환경에서는 터미널의 `claude auth login`으로 로그인한다. 웹 화면에서 API 키나 토큰을 입력받거나 Git에 저장하지 않는다. Docker 이미지는 Claude CLI를 자동 설치하지 않으므로 해당 실행 환경에 별도로 준비해야 한다.
+Claude Code는 설치된 `claude` CLI를 사용한다. `CLAUDE_CLI_PATH`로 실행 파일을 지정할 수 있다. Claude Code 인증이 필요한 환경에서는 터미널의 `claude auth login`으로 로그인한다. 웹 화면에서 API 키나 토큰을 입력받거나 Git에 저장하지 않는다.
 
 Claude 호출은 다음과 같이 처리한다.
 

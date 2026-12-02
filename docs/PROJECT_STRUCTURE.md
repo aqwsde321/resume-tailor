@@ -17,7 +17,7 @@
 ```text
 resume-tailor/
 ├─ .github/
-│  └─ workflows/                 # main push 시 검증 후 Docker Hub publish
+│  └─ workflows/                 # main push 시 lint·타입·테스트·빌드 검증
 ├─ skills/                       # Codex 로컬 스킬 3종
 ├─ src/
 │  ├─ app/                       # Next.js App Router 진입점
@@ -29,8 +29,6 @@ resume-tailor/
 ├─ docs/                         # 운영, 구조, 품질, 릴리즈 문서
 ├─ scripts/                      # 보조 스크립트
 ├─ tests/                        # API/lib/E2E 테스트와 fixture
-├─ Dockerfile
-├─ docker-compose.yml
 ├─ package.json
 └─ README.md
 ```

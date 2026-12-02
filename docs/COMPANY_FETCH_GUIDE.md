@@ -162,7 +162,7 @@ URL 입력 시 서버는 아래 순서로 공고 본문을 찾는다.
 제약:
 
 - macOS 로컬 실행은 Vision OCR을 사용한다.
-- Docker/Linux 실행은 `tesseract` 기반 OCR을 사용한다.
+- Linux 실행은 `tesseract` 기반 OCR을 사용한다.
 - 이미지 품질과 레이아웃에 따라 macOS Vision과 Linux Tesseract의 결과 품질 차이가 날 수 있다.
 - 이미지 품질이 너무 낮거나 장식 요소가 많으면 정확도가 떨어질 수 있다.
 

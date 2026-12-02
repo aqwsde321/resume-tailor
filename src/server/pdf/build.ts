@@ -113,7 +113,7 @@ export async function buildResumePdf(
         throw new HttpError(
           503,
           "Typst가 설치되어 있지 않아 PDF를 만들 수 없어요.",
-          "로컬 환경에 typst를 설치하거나 Typst가 포함된 Docker 이미지를 사용해 주세요."
+          "로컬 환경에 typst를 설치해 주세요."
         );
       }
 
@@ -179,7 +179,7 @@ export async function buildResumeSvgPreview(
         throw new HttpError(
           503,
           "Typst가 설치되어 있지 않아 미리보기를 만들 수 없어요.",
-          "로컬 환경에 typst를 설치하거나 Typst가 포함된 Docker 이미지를 사용해 주세요."
+          "로컬 환경에 typst를 설치해 주세요."
         );
       }
 
