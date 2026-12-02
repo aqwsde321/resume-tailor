@@ -133,6 +133,10 @@ export async function publish(filename, data) {
   try {
     await writeFile(temp, data, { flag: "wx", mode: 0o600 });
     await link(temp, filename);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    // 이전 버전을 덮어쓰지 않는다. 호출자가 사유를 구분할 수 있도록 code는 유지한다.
+    throw Object.assign(new Error(`같은 이름의 파일이 이미 있어 기존 파일을 보존했습니다: ${path.resolve(filename)} 다른 이름으로 다시 저장하세요.`), { code: "EEXIST" });
   } finally {
     await rm(temp, { force: true });
   }

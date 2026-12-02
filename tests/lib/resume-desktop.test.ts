@@ -26,7 +26,7 @@ it("imports source text and saves distinct approved versions without replacing a
     await cli("save", input, base);
     const saved = await readFile(base, "utf8");
     await writeFile(input, JSON.stringify({ resume: { ...resume, summary: "Confirmed achievement" }, company: { companyName: "AINJOB" } }));
-    await expect(cli("save", input, base)).rejects.toThrow();
+    await expect(cli("save", input, base)).rejects.toThrow(`같은 이름의 파일이 이미 있어 기존 파일을 보존했습니다: ${base}`);
     expect(await readFile(base, "utf8")).toBe(saved);
     const company = path.join(dir, "company.json");
     await cli("save", input, company);
@@ -127,6 +127,7 @@ it("keeps an existing preview image and says why no new preview was written", as
     expect(stderr).not.toContain("생성에 실패");
     expect(stdout.trim()).toBe(path.join(dir, "resume.pdf"));
     expect(await readFile(preview, "utf8")).toBe("earlier preview");
+    await expect(cli("pdf", input, path.join(dir, "resume.pdf"))).rejects.toThrow("같은 이름의 파일이 이미 있어 기존 파일을 보존했습니다");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

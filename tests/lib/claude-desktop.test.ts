@@ -16,7 +16,9 @@ it("opens a desktop session, saves a base and tailored resume, then returns a PD
     const call = (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
     expect((await client.listTools()).tools.map(tool => tool.name)).toContain("fetch_job");
     expect((await call("save_resume", { version: "base", resume: { name: "Sample", summary: "Base summary" } })).isError).toBeFalsy();
-    expect((await call("save_resume", { version: "base", resume: { summary: "overwrite" } })).isError).toBe(true);
+    const overwrite = await call("save_resume", { version: "base", resume: { summary: "overwrite" } });
+    expect(overwrite.isError).toBe(true);
+    expect(overwrite.content).toEqual([expect.objectContaining({ text: expect.stringContaining("같은 이름의 파일이 이미 있어 기존 파일을 보존했습니다") })]);
     expect((await call("save_resume", { version: "../outside", resume: {} })).isError).toBe(true);
     expect((await call("save_resume", { version: "job", source: "base", resume: { summary: "Approved summary" }, company: { companyName: "Example" } })).isError).toBeFalsy();
     const item = await call("read_resume", { source: "job" });
