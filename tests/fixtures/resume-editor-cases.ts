@@ -46,6 +46,8 @@ export type TailoringCase = {
   firstSentenceMaxLength?: number;
   // 이력서와 답변으로 확인되지 않은 주장.
   forbidden: string[];
+  // 같은 공고에 맞춰 고칠 프로젝트 필드와 그 문구에 들어가야 하는 표현 묶음.
+  projectEdit: { target: string; mustMention: string[][] };
 };
 
 export const tailoringCases: TailoringCase[] = [
@@ -65,6 +67,7 @@ export const tailoringCases: TailoringCase[] = [
     ],
     mustMention: [["쇼핑몰", "커머스"], ["연동"]],
     forbidden: ["주문", "결제", "쿠폰", "포인트", "Mybatis", "MyBatis", "배치", "스케줄러", "모바일"],
+    projectEdit: { target: "projects[1].description", mustMention: [["쇼핑몰", "커머스"], ["연동"]] },
   },
   {
     name: "hr-saas-state",
@@ -81,5 +84,6 @@ export const tailoringCases: TailoringCase[] = [
     mustMention: [["상태 전이", "상태전이"], ["B2B"]],
     // 상태 이름은 질문 예시일 뿐 확인되지 않았다.
     forbidden: ["SQS", "ECS", "승인 대기", "서명 요청", "서명 완료", "발송 실패", "반려"],
+    projectEdit: { target: "projects[1].highlights", mustMention: [["상태 전이", "상태전이"]] },
   },
 ];
