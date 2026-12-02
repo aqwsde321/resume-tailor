@@ -82,7 +82,7 @@ it("saves only changed fields on top of a previous version and carries its evide
     const saved = JSON.parse(await readFile(next, "utf8"));
     expect(saved.resume).toEqual({ ...resume, summary: "상태 전이 설계" });
     expect(saved.company.companyName).toBe("AINJOB");
-    expect(saved.evidence).toEqual([earlier, added]);
+    expect(saved.evidence).toEqual([{ ...earlier, targetStatus: "replaced" }, added]);
     await expect(cli("save", "--from", base, patch, next)).rejects.toThrow();
     await writeFile(patch, JSON.stringify({ resume: { unknownField: "invalid" } }));
     await expect(cli("save", "--from", base, patch, path.join(dir, "invalid.json"))).rejects.toThrow();
@@ -169,6 +169,70 @@ it("keeps legacy project evidence attached after reordering, removal and restora
     const ambiguous = path.join(dir, "ambiguous.json");
     await cli("save", "--from", restored, patch, ambiguous);
     expect(JSON.parse(await readFile(ambiguous, "utf8")).evidence[0].targetStatus).toBe("detached");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);
+
+it("keeps experience evidence attached to the same career after reordering, renaming and removal", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-evidence-experience-"));
+  try {
+    const resume = ResumeSchema.parse(createPdfResumeFixture());
+    const career = resume.experience[0];
+    const other = { company: "Beta", role: "Backend Engineer", period: "2021.01 - 2022.12", description: "결제 연동을 개발했습니다." };
+    const base = path.join(dir, "base.json");
+    const patch = path.join(dir, "patch.json");
+    await writeFile(base, JSON.stringify({
+      resume: { ...resume, experience: [career, other] },
+      evidence: [{ target: "experience[0].description", after: career.description, source: "원본 경력" }],
+    }));
+    await writeFile(patch, JSON.stringify({ resume: { experience: [other, career] } }));
+    const reordered = path.join(dir, "reordered.json");
+    await cli("save", "--from", base, patch, reordered);
+    const sorted = JSON.parse(await readFile(reordered, "utf8")).evidence[0];
+    expect(sorted.target).toBe("experience[1].description");
+    expect(sorted.experience).toEqual({ company: career.company, role: career.role, period: career.period });
+    expect(sorted.targetStatus).toBeUndefined();
+    await writeFile(patch, JSON.stringify({ resume: { "experience[1]": { company: "Acme Corp" } } }));
+    const renamed = path.join(dir, "renamed.json");
+    await cli("save", "--from", reordered, patch, renamed);
+    const moved = JSON.parse(await readFile(renamed, "utf8")).evidence[0];
+    expect(moved.target).toBe("experience[1].description");
+    expect(moved.experience.company).toBe("Acme Corp");
+    await writeFile(patch, JSON.stringify({ resume: { experience: [other] } }));
+    const removed = path.join(dir, "removed.json");
+    await cli("save", "--from", renamed, patch, removed);
+    expect(JSON.parse(await readFile(removed, "utf8")).evidence[0].targetStatus).toBe("detached");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);
+
+it("marks carried evidence as replaced while its approved wording is not in the saved field", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-evidence-replaced-"));
+  try {
+    const resume = ResumeSchema.parse(createPdfResumeFixture());
+    const summary = { target: "summary", after: resume.summary, source: "원본 요약" };
+    const highlight = { target: "projects[0].highlights", after: resume.projects[0].highlights[0], source: "원본 하이라이트" };
+    const base = path.join(dir, "base.json");
+    const patch = path.join(dir, "patch.json");
+    await writeFile(base, JSON.stringify({ resume, evidence: [summary, highlight] }));
+    const added = { target: "summary", before: resume.summary, after: "상태 전이 설계", answer: "접수, 검토, 처리" };
+    const highlights = [...resume.projects[0].highlights, "상태 전이 구현."];
+    await writeFile(patch, JSON.stringify({ resume: { summary: added.after, "projects[0]": { highlights } }, evidence: [added] }));
+    const changed = path.join(dir, "changed.json");
+    await cli("save", "--from", base, patch, changed);
+    const [oldSummary, kept, current] = JSON.parse(await readFile(changed, "utf8")).evidence;
+    expect(oldSummary).toEqual({ ...summary, targetStatus: "replaced" });
+    expect(kept).toMatchObject(highlight);
+    expect(kept.targetStatus).toBeUndefined();
+    expect(current).toEqual(added);
+    await writeFile(patch, JSON.stringify({ resume: { summary: resume.summary } }));
+    const restored = path.join(dir, "restored.json");
+    await cli("save", "--from", changed, patch, restored);
+    const final = JSON.parse(await readFile(restored, "utf8")).evidence;
+    expect(final[0]).toEqual(summary);
+    expect(final[2]).toEqual({ ...added, targetStatus: "replaced" });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
