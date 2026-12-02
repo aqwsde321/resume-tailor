@@ -446,54 +446,54 @@ function hasResumeTokenEvidence(
   return entries.some((entry) => tokenMatchesSet(token, new Set(entry.tokens)) || entry.normalized.includes(token));
 }
 
+// 우선순위 이유는 공고 안의 신호만 설명한다. 이력서 근거는 [작성 앵커]의 연결 근거로 따로 보여준다.
 function buildPriorityReason(
-  type: "requirement" | "preferred",
-  index: number,
-  anchorMatched: string[],
-  evidence: string[]
-): string {
-  const reasons: string[] = [];
-
-  reasons.push(type === "requirement" ? "필수 요건" : "우대 조건");
-
-  if (anchorMatched.length > 0) {
-    reasons.push(`기술 스택 ${anchorMatched.join(", ")}와 직접 연결`);
-  }
-
-  if (evidence.some((item) => item.startsWith("프로젝트:"))) {
-    reasons.push("프로젝트 근거 확인");
-  } else if (evidence.some((item) => item.startsWith("경력:"))) {
-    reasons.push("경력 근거 확인");
-  } else if (evidence.length > 0) {
-    reasons.push("이력서 근거 확인");
-  }
-
-  if (index === 0) {
-    reasons.push("상단 요구사항");
-  }
-
-  return reasons.slice(0, 3).join(", ");
-}
-
-function scoreEvidenceMatch(
   target: string,
   type: "requirement" | "preferred",
   index: number,
-  anchorMatched: string[],
-  matchedSignalCount: number,
-  evidence: string[],
+  company: Company
+): string {
+  const targetTokens = getMeaningfulTokens(target);
+  const reasons = [type === "requirement" ? "필수 요건" : "우대 조건", `공고 ${index + 1}번째 항목`];
+
+  if (countSharedTokens(targetTokens, company.jobTitle) > 0) {
+    reasons.push("직무명과 연결");
+  }
+
+  if (countSharedTokens(targetTokens, company.jobDescription) > 0) {
+    reasons.push("주요 업무와 연결");
+  }
+
+  return reasons.join(", ");
+}
+
+// 공고만 보고 중요도를 정한다. 이력서 근거가 많다고 요건의 중요도가 올라가지 않도록 근거는 동점일 때만 쓴다.
+function scoreRequirementPriority(
+  target: string,
+  type: "requirement" | "preferred",
+  index: number,
   company: Company
 ): number {
   const targetTokens = getMeaningfulTokens(target);
   const baseScore = type === "requirement" ? 60 : 30;
   const orderScore = Math.max(0, 16 - index * 3);
-  const anchorScore = anchorMatched.length * 8;
-  const signalScore = matchedSignalCount * 4;
   const titleScore = countSharedTokens(targetTokens, company.jobTitle) * 3;
   const descriptionScore = countSharedTokens(targetTokens, company.jobDescription) * 2;
-  const evidenceScore = countEvidenceBonus(evidence);
 
-  return baseScore + orderScore + anchorScore + signalScore + titleScore + descriptionScore + evidenceScore;
+  return baseScore + orderScore + titleScore + descriptionScore;
+}
+
+function compareAnchorPriority(
+  left: { type?: "requirement" | "preferred"; priorityScore: number; evidence: string[] },
+  right: { type?: "requirement" | "preferred"; priorityScore: number; evidence: string[] }
+): number {
+  const typeRank = (item: typeof left) => (item.type === "preferred" ? 1 : 0);
+
+  return (
+    typeRank(left) - typeRank(right) ||
+    right.priorityScore - left.priorityScore ||
+    countEvidenceBonus(right.evidence) - countEvidenceBonus(left.evidence)
+  );
 }
 
 function findTechAnchors(target: string, company: Company): string[] {
@@ -613,19 +613,11 @@ function buildEvidenceMatches(
       return [{
         target,
         evidence,
-        priorityScore: scoreEvidenceMatch(
-          target,
-          type,
-          index,
-          anchorMatched,
-          evidenceTokens.length,
-          evidence,
-          company
-        ),
-        priorityReason: buildPriorityReason(type, index, anchorMatched, evidence)
+        priorityScore: scoreRequirementPriority(target, type, index, company),
+        priorityReason: buildPriorityReason(target, type, index, company)
       }];
     })
-    .sort((left, right) => right.priorityScore - left.priorityScore || right.evidence.length - left.evidence.length);
+    .sort(compareAnchorPriority);
 }
 
 function buildWritingAnchors(
@@ -648,7 +640,7 @@ function buildWritingAnchors(
       priorityReason: item.priorityReason
     }))
   ]
-    .sort((left, right) => right.priorityScore - left.priorityScore)
+    .sort(compareAnchorPriority)
     .slice(0, 5);
 }
 

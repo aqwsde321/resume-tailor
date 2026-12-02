@@ -99,7 +99,45 @@ describe("intro insight helpers", () => {
       "협업 중심 개발 문화 적응"
     ]);
     expect(guidance.writingAnchors[0]?.priorityReason).toContain("필수 요건");
-    expect(guidance.writingAnchors[0]?.priorityReason).toContain("프로젝트 근거 확인");
+    expect(guidance.writingAnchors[0]?.priorityReason).toContain("공고 1번째 항목");
+  });
+
+  it("요건 우선순위는 이력서 근거의 양이 아니라 공고에서의 위치로 정한다", () => {
+    const company = {
+      ...frontendCompanyFixture,
+      requirements: ["TypeScript 활용 능력", "React 기반 서비스 개발 경험"],
+      preferredSkills: []
+    };
+    const guidance = buildIntroGuidance(frontendResumeFixture, company);
+
+    expect(guidance.requirementMatches.map((item) => item.target)).toEqual([
+      "TypeScript 활용 능력",
+      "React 기반 서비스 개발 경험"
+    ]);
+    expect(guidance.writingAnchors.map((item) => item.priorityReason).join(" ")).not.toContain("근거");
+  });
+
+  it("근거가 풍부한 우대 조건보다 필수 요건을 먼저 작성 앵커로 둔다", () => {
+    const company = {
+      ...frontendCompanyFixture,
+      jobTitle: "React Frontend Engineer",
+      jobDescription: "React 서비스 화면을 개발합니다.",
+      requirements: [
+        "Kotlin 경험",
+        "Swift 경험",
+        "Rust 경험",
+        "Elixir 경험",
+        "Scala 경험",
+        "협업 중심 개발 문화 적응"
+      ],
+      preferredSkills: ["React 기반 서비스 개발 경험"]
+    };
+    const guidance = buildIntroGuidance(frontendResumeFixture, company);
+
+    expect(guidance.writingAnchors.map((item) => [item.type, item.target])).toEqual([
+      ["requirement", "협업 중심 개발 문화 적응"],
+      ["preferred", "React 기반 서비스 개발 경험"]
+    ]);
   });
 
   it("AI 응답의 기술/부족 항목을 분석 힌트 범위로 정규화한다", () => {
